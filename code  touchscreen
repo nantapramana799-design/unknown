@@ -1,0 +1,174 @@
+
+#include <ESP8266WiFi.h>
+#include <SPI.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_ILI9341.h>
+#include <XPT2046_Touchscreen.h>
+
+// TFT PIN
+#define TFT_CS   D2
+#define TFT_DC   D1
+#define TFT_RST  -1
+
+// TOUCH PIN
+#define TOUCH_CS  D0
+#define TOUCH_IRQ D3
+
+// LED
+#define LED_PIN D4
+
+Adafruit_ILI9341 tft(TFT_CS, TFT_DC, TFT_RST);
+XPT2046_Touchscreen touch(TOUCH_CS, TOUCH_IRQ);
+
+bool ledState = false;
+
+// Kalibrasi touchscreen
+// Nilai ini perlu disesuaikan dengan layar kamu.
+#define TS_MINX 200
+#define TS_MAXX 3900
+#define TS_MINY 200
+#define TS_MAXY 3900
+
+void drawButton(int x, int y, int w, int h,
+                uint16_t color, const char* label) {
+  tft.fillRoundRect(x, y, w, h, 8, color);
+  tft.drawRoundRect(x, y, w, h, 8, ILI9341_WHITE);
+  tft.setTextColor(ILI9341_WHITE);
+  tft.setTextSize(2);
+  tft.setCursor(x + 12, y + 17);
+  tft.print(label);
+}
+
+void drawMenu() {
+  tft.fillScreen(ILI9341_BLACK);
+
+  tft.fillRect(0, 0, 320, 40, ILI9341_BLUE);
+  tft.setTextColor(ILI9341_WHITE);
+  tft.setTextSize(2);
+  tft.setCursor(10, 12);
+  tft.print("ESP8266 TOUCH MENU");
+
+  tft.setTextSize(2);
+  tft.setCursor(15, 55);
+  tft.print("Kontrol LED");
+
+  if (ledState) {
+    drawButton(15, 85, 130, 55,
+               ILI9341_GREEN, "LED ON");
+  } else {
+    drawButton(15, 85, 130, 55,
+               ILI9341_RED, "LED OFF");
+  }
+
+  drawButton(165, 85, 140, 55,
+             ILI9341_BLUE, "WiFi INFO");
+
+  tft.setTextColor(ILI9341_YELLOW);
+  tft.setCursor(15, 165);
+  tft.print("Status: ");
+
+  tft.setTextColor(ILI9341_WHITE);
+  tft.print(ledState ? "ON" : "OFF");
+
+  tft.setTextSize(1);
+  tft.setCursor(15, 210);
+  tft.print("Sentuh tombol pada layar");
+}
+
+void showWifi() {
+  tft.fillScreen(ILI9341_BLACK);
+
+  tft.setTextColor(ILI9341_CYAN);
+  tft.setTextSize(2);
+  tft.setCursor(15, 15);
+  tft.print("WIFI INFORMATION");
+
+  tft.setTextColor(ILI9341_WHITE);
+  tft.setTextSize(2);
+
+  tft.setCursor(15, 65);
+  tft.print("Status:");
+
+  tft.setCursor(15, 95);
+
+  if (WiFi.status() == WL_CONNECTED) {
+    tft.print("Connected");
+
+    tft.setCursor(15, 130);
+    tft.setTextSize(1);
+    tft.print("IP: ");
+    tft.print(WiFi.localIP());
+  } else {
+    tft.print("Disconnected");
+  }
+
+  drawButton(15, 175, 130, 45,
+             ILI9341_BLUE, "BACK");
+}
+
+void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  digitalWrite(LED_PIN, HIGH);
+
+  Serial.begin(115200);
+
+  SPI.begin();
+
+  tft.begin();
+  tft.setRotation(1);
+
+  touch.begin();
+  touch.setRotation(1);
+
+  WiFi.mode(WIFI_STA);
+
+  drawMenu();
+}
+
+void loop() {
+  if (!touch.touched()) return;
+
+  TS_Point p = touch.getPoint();
+
+  // Konversi koordinat touchscreen
+  int x = map(p.x, TS_MINX, TS_MAXX, 0, 320);
+  int y = map(p.y, TS_MINY, TS_MAXY, 0, 240);
+
+  x = constrain(x, 0, 319);
+  y = constrain(y, 0, 239);
+
+  Serial.print("X: ");
+  Serial.print(x);
+  Serial.print(" Y: ");
+  Serial.println(y);
+
+  // Tombol LED
+  if (y >= 85 && y <= 140) {
+    if (x >= 15 && x <= 145) {
+      ledState = !ledState;
+
+      digitalWrite(LED_PIN,
+                   ledState ? LOW : HIGH);
+
+      drawMenu();
+    }
+
+    // Tombol WiFi
+    else if (x >= 165 && x <= 305) {
+      showWifi();
+    }
+  }
+
+  // Tombol kembali
+  else if (y >= 175 && y <= 220 &&
+           x >= 15 && x <= 145) {
+    drawMenu();
+  }
+
+  // Tunggu sampai jari dilepas
+  while (touch.touched()) {
+    delay(10);
+  }
+
+  delay(100);
+}
