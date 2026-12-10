@@ -1,0 +1,10 @@
+DC / RS D1
+RST - RST
+SCK / CLK D5
+MOSI / SDI D7
+MISO / SDO D6
+T_CS - D0
+T_CLK - D5
+T_DIN - D7
+T_DO - D6
+T_IRQ - D3
